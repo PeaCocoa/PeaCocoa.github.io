@@ -1,0 +1,1701 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>暖阳爬虫控制台 v2</title>
+    <style>
+        :root {
+            --rausch: #FF385C;
+            --rausch-dark: #E00B41;
+            --ink: #222222;
+            --ash: #6A6A6A;
+            --mute: #929292;
+            --stone: #C1C1C1;
+            --canvas: #FFFFFF;
+            --cloud: #F7F7F7;
+            --hairline: #DDDDDD;
+            --green: #00A699;
+            --orange: #FC642D;
+            --error: #C13515;
+            --radius-sm: 8px;
+            --radius-md: 14px;
+        }
+
+        body.dark {
+            --ink: #F7F7F7;
+            --ash: #AAAAAA;
+            --mute: #888888;
+            --stone: #555555;
+            --canvas: #1A1A1A;
+            --cloud: #2A2A2A;
+            --hairline: #3A3A3A;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+            background: var(--canvas);
+            color: var(--ink);
+            font-size: 15px;
+            line-height: 1.5;
+            transition: background 0.25s, color 0.25s;
+        }
+
+        /* === 顶栏 === */
+        .header {
+            background: var(--canvas);
+            border-bottom: 1px solid var(--hairline);
+            padding: 16px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .header-left { display: flex; align-items: center; gap: 16px; }
+
+        .header-title {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--rausch);
+        }
+
+        .header-subtitle {
+            font-size: 13px;
+            color: var(--ash);
+            margin-top: 2px;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .btn {
+            padding: 8px 20px;
+            border-radius: var(--radius-sm);
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+            transition: opacity 0.15s, transform 0.1s;
+        }
+        .btn:active { transform: scale(0.97); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .btn-primary {
+            background: var(--rausch);
+            color: white;
+        }
+        .btn-primary:hover:not(:disabled) { background: var(--rausch-dark); }
+
+        .btn-outline {
+            background: transparent;
+            border: 1px solid var(--hairline);
+            color: var(--ink);
+        }
+        .btn-outline:hover:not(:disabled) { border-color: var(--ash); }
+
+        .btn-green {
+            background: var(--green);
+            color: white;
+        }
+
+        .state-badge {
+            padding: 4px 14px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 600;
+        }
+        .state-idle { background: var(--cloud); color: var(--mute); }
+        .state-running { background: #FFF3E0; color: var(--orange); }
+        .state-running::before {
+            content: "";
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            background: var(--orange);
+            border-radius: 50%;
+            margin-right: 6px;
+            animation: pulse 1.2s infinite;
+        }
+        @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+        .state-done { background: #E8F7F5; color: var(--green); }
+        .state-error { background: #FDEDED; color: var(--error); }
+
+        .theme-btn {
+            width: 36px;
+            height: 36px;
+            border: 1px solid var(--hairline);
+            background: var(--cloud);
+            border-radius: 50%;
+            cursor: pointer;
+            color: var(--ink);
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* === Tab 导航 === */
+        .tabs {
+            display: flex;
+            gap: 0;
+            border-bottom: 1px solid var(--hairline);
+            padding: 0 24px;
+            background: var(--canvas);
+        }
+        .tab {
+            padding: 10px 20px;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--ash);
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: color 0.15s, border-color 0.15s;
+        }
+        .tab:hover { color: var(--ink); }
+        .tab.active {
+            color: var(--rausch);
+            border-bottom-color: var(--rausch);
+        }
+
+        /* === 主体布局 === */
+        .main {
+            display: flex;
+            gap: 0;
+            height: calc(100vh - 110px);
+        }
+
+        .left-panel {
+            flex: 0 0 380px;
+            border-right: 1px solid var(--hairline);
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        .right-panel {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        /* === 统计卡片 === */
+        .stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: var(--cloud);
+            border-radius: var(--radius-md);
+            padding: 16px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--ink);
+        }
+
+        .stat-value.green { color: var(--green); }
+        .stat-value.rausch { color: var(--rausch); }
+
+        .stat-label {
+            font-size: 12px;
+            color: var(--mute);
+            margin-top: 4px;
+        }
+
+        /* === 进度条 === */
+        .progress-section { margin-bottom: 20px; }
+
+        .progress-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .progress-label { font-size: 13px; font-weight: 600; color: var(--ink); }
+        .progress-count { font-size: 13px; color: var(--ash); }
+
+        .progress-bar {
+            height: 8px;
+            background: var(--cloud);
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--rausch);
+            border-radius: 999px;
+            transition: width 0.5s ease;
+        }
+
+        /* === 登录提示 === */
+        .login-banner {
+            background: linear-gradient(135deg, #FF385C, #E00B41);
+            color: white;
+            padding: 16px 20px;
+            border-radius: var(--radius-md);
+            margin-bottom: 20px;
+            display: none;
+        }
+        .login-banner.show { display: block; }
+        .login-banner-title { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+        .login-banner-desc { font-size: 13px; opacity: 0.9; }
+
+        /* === UP主列表 === */
+        .up-list { display: flex; flex-direction: column; gap: 4px; }
+
+        .section-title {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--mute);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 8px;
+        }
+
+        .up-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: var(--radius-sm);
+            transition: background 0.15s;
+        }
+        .up-item:hover { background: var(--cloud); }
+        .up-item.current { background: #FFF3E0; }
+        body.dark .up-item.current { background: #3A2A1A; }
+
+        .up-status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        .dot-pending { background: var(--stone); }
+        .dot-searching, .dot-fetching, .dot-filtering { background: var(--orange); animation: pulse 1.2s infinite; }
+        .dot-done { background: var(--green); }
+        .dot-failed { background: var(--error); }
+        .dot-skipped { background: var(--mute); }
+
+        .up-name { flex: 1; font-size: 14px; font-weight: 500; color: var(--ink); }
+        .up-category { font-size: 11px; color: var(--mute); }
+        .up-videos { font-size: 13px; font-weight: 600; color: var(--green); min-width: 30px; text-align: right; }
+        .up-videos.zero { color: var(--mute); }
+        .up-videos.failed { color: var(--error); }
+
+        /* === 日志 === */
+        .log-section-title {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--mute);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .log-auto-scroll {
+            font-size: 11px;
+            color: var(--ash);
+            cursor: pointer;
+            text-transform: none;
+            letter-spacing: 0;
+        }
+
+        .log-container {
+            background: var(--cloud);
+            border-radius: var(--radius-md);
+            padding: 12px;
+            font-family: "SF Mono", "Cascadia Code", Consolas, monospace;
+            font-size: 13px;
+            line-height: 1.6;
+            max-height: calc(100vh - 200px);
+            overflow-y: auto;
+        }
+
+        .log-line { display: flex; gap: 8px; padding: 1px 0; }
+        .log-time { color: var(--mute); flex-shrink: 0; font-size: 12px; }
+        .log-msg { color: var(--ink); word-break: break-all; }
+        .log-msg.warn { color: var(--orange); }
+        .log-msg.error { color: var(--error); }
+        .log-msg.info { color: var(--ash); }
+
+        /* === 设置面板 === */
+        .settings-panel { max-width: 700px; }
+
+        .settings-group {
+            background: var(--cloud);
+            border-radius: var(--radius-md);
+            padding: 20px;
+            margin-bottom: 16px;
+        }
+
+        .settings-group-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--ink);
+            margin-bottom: 16px;
+        }
+
+        .settings-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 14px;
+        }
+        .settings-row:last-child { margin-bottom: 0; }
+
+        .settings-label { font-size: 14px; color: var(--ink); font-weight: 500; }
+        .settings-desc { font-size: 12px; color: var(--mute); margin-top: 2px; }
+
+        .settings-input {
+            width: 100px;
+            padding: 6px 10px;
+            border: 1px solid var(--hairline);
+            border-radius: var(--radius-sm);
+            background: var(--canvas);
+            color: var(--ink);
+            font-size: 14px;
+            text-align: center;
+        }
+
+        .settings-select {
+            padding: 6px 10px;
+            border: 1px solid var(--hairline);
+            border-radius: var(--radius-sm);
+            background: var(--canvas);
+            color: var(--ink);
+            font-size: 14px;
+        }
+
+        /* === 开关 === */
+        .toggle {
+            position: relative;
+            width: 44px;
+            height: 24px;
+            background: var(--stone);
+            border-radius: 999px;
+            cursor: pointer;
+            transition: background 0.2s;
+            flex-shrink: 0;
+        }
+        .toggle.on { background: var(--green); }
+        .toggle::after {
+            content: "";
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 18px;
+            height: 18px;
+            background: white;
+            border-radius: 50%;
+            transition: transform 0.2s;
+        }
+        .toggle.on::after { transform: translateX(20px); }
+
+        /* === UP主选择网格 === */
+        .up-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .up-checkbox {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 12px;
+            border: 1px solid var(--hairline);
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            transition: border-color 0.15s, background 0.15s;
+        }
+        .up-checkbox:hover { border-color: var(--ash); }
+        .up-checkbox.checked { border-color: var(--green); background: rgba(0,166,153,0.08); }
+        body.dark .up-checkbox.checked { background: rgba(0,166,153,0.15); }
+
+        .up-checkbox input { display: none; }
+
+        .up-checkbox-name { font-size: 13px; font-weight: 500; color: var(--ink); }
+        .up-checkbox-cat { font-size: 11px; color: var(--mute); }
+
+        .up-select-actions {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .link-btn {
+            font-size: 13px;
+            color: var(--rausch);
+            cursor: pointer;
+            text-decoration: none;
+        }
+        .link-btn:hover { text-decoration: underline; }
+
+        /* === Toast === */
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: var(--ink);
+            color: var(--canvas);
+            padding: 10px 24px;
+            border-radius: var(--radius-sm);
+            font-size: 14px;
+            z-index: 999;
+            transition: transform 0.3s;
+        }
+        .toast.show { transform: translateX(-50%) translateY(0); }
+
+        /* === 响应式 === */
+        @media (max-width: 768px) {
+            .main { flex-direction: column; height: auto; }
+            .left-panel { flex: none; border-right: none; border-bottom: 1px solid var(--hairline); }
+            .right-panel { flex: none; }
+            .log-container { max-height: 400px; }
+            .up-grid { grid-template-columns: 1fr; }
+        }
+
+        /* === Drawflow 流程图样式 === */
+        .wf-toolbar {
+            flex: 0 0 200px;
+            border-right: 1px solid var(--hairline);
+            padding: 16px 12px;
+            overflow-y: auto;
+        }
+        .wf-toolbar-title {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--mute);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 12px;
+        }
+        .wf-node-template {
+            padding: 10px 14px;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            cursor: grab;
+            font-size: 13px;
+            font-weight: 600;
+            text-align: center;
+            transition: transform 0.1s, box-shadow 0.15s;
+            user-select: none;
+        }
+        .wf-node-template:hover { transform: translateY(-1px); box-shadow: 0 3px 8px rgba(0,0,0,0.1); }
+        .wf-node-template:active { cursor: grabbing; }
+        .wf-tpl-start { background: #00A699; color: #fff; }
+        .wf-tpl-up { background: #FF385C; color: #fff; }
+        .wf-tpl-delay { background: #FC642D; color: #fff; }
+        .wf-tpl-filter { background: #6C5CE7; color: #fff; }
+        .wf-tpl-push { background: #0984e3; color: #fff; }
+        .wf-tpl-end { background: #2d3436; color: #fff; }
+
+        .wf-canvas-wrap {
+            resize: vertical;
+            min-height: 300px;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .wf-toolbar-bar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 16px;
+            border-bottom: 1px solid var(--hairline);
+            background: var(--canvas);
+        }
+        .wf-name-input {
+            font-size: 16px;
+            font-weight: 700;
+            border: none;
+            background: transparent;
+            color: var(--ink);
+            outline: none;
+            border-bottom: 1px solid transparent;
+            min-width: 150px;
+        }
+        .wf-name-input:focus { border-bottom-color: var(--rausch); }
+        #drawflow {
+            flex: 1;
+            background: var(--cloud);
+            position: relative;
+        }
+        body.dark #drawflow {
+            background: #1e1e1e;
+        }
+        /* Drawflow 节点样式覆盖 */
+        #drawflow .drawflow-node {
+            background: var(--canvas);
+            border: 2px solid var(--hairline);
+            border-radius: 10px;
+            padding: 0;
+            min-width: 160px;
+        }
+        #drawflow .drawflow-node.selected {
+            border-color: var(--rausch);
+            box-shadow: 0 0 0 3px rgba(255,56,92,0.15);
+        }
+        #drawflow .drawflow-node .drawflow_content_node {
+            padding: 10px 14px;
+            font-size: 13px;
+            font-weight: 600;
+            text-align: center;
+        }
+        #drawflow .drawflow-node.wf-nd-start { border-color: #00A699; background: #00A699; color: #fff; }
+        #drawflow .drawflow-node.wf-nd-up { border-color: #FF385C; }
+        #drawflow .drawflow-node.wf-nd-delay { border-color: #FC642D; }
+        #drawflow .drawflow-node.wf-nd-filter { border-color: #6C5CE7; }
+        #drawflow .drawflow-node.wf-nd-push { border-color: #0984e3; }
+        #drawflow .drawflow-node.wf-nd-end { border-color: #2d3436; background: #2d3436; color: #fff; }
+        #drawflow .drawflow-node .input::before, #drawflow .drawflow-node .output::before {
+            background: var(--ash);
+        }
+        #drawflow .connection .main-path {
+            stroke: var(--ash);
+            stroke-width: 2px;
+        }
+        body.dark #drawflow .drawflow-node { background: #2A2A2A; color: #F7F7F7; }
+        body.dark #drawflow .drawflow-node.wf-nd-start { background: #00A699; color: #fff; }
+        body.dark #drawflow .drawflow-node.wf-nd-end { background: #2d3436; color: #fff; }
+
+        /* 节点配置面板 */
+        .wf-config-panel {
+            resize: horizontal;
+            min-width: 200px;
+            max-width: 500px;
+            flex: 0 0 280px;
+            border-left: 1px solid var(--hairline);
+            padding: 16px;
+            overflow-y: auto;
+            display: none;
+        }
+        .wf-config-panel.show { display: block; }
+        .wf-config-title {
+            font-size: 14px;
+            font-weight: 700;
+            margin-bottom: 12px;
+            color: var(--ink);
+        }
+        .wf-config-field { margin-bottom: 12px; }
+        .wf-config-label { font-size: 12px; color: var(--mute); margin-bottom: 4px; }
+        .wf-config-input {
+            width: 100%;
+            padding: 6px 10px;
+            border: 1px solid var(--hairline);
+            border-radius: 6px;
+            background: var(--canvas);
+            color: var(--ink);
+            font-size: 13px;
+        }
+        .wf-flow-list {
+            flex: 0 0 240px;
+            border-right: 1px solid var(--hairline);
+            padding: 16px 12px;
+            overflow-y: auto;
+        }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/drawflow@0.0.60/dist/drawflow.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/drawflow@0.0.60/dist/drawflow.min.css">
+</head>
+<body>
+
+    <header class="header">
+        <div class="header-left">
+            <div>
+                <div class="header-title">暖阳爬虫控制台</div>
+                <div class="header-subtitle" id="subtitle">等待启动...</div>
+            </div>
+        </div>
+        <div class="header-right">
+            <span class="state-badge state-idle" id="stateBadge">空闲</span>
+            <button class="btn btn-primary" id="startBtn" onclick="startCrawl()">立即开爬</button>
+            <button class="btn" id="resumeBtn" onclick="resumeCrawl()" style="display:none; background:#27ae60; color:#fff;">继续爬</button>
+            <button class="btn" id="stopBtn" onclick="stopCrawl()" style="display:none; background:#e74c3c; color:#fff;">停止</button>
+            <button class="theme-btn" id="themeBtn" onclick="toggleTheme()">&#127769;</button>
+        </div>
+    </header>
+
+    <!-- Tab 导航 -->
+    <div class="tabs">
+        <div class="tab active" data-tab="monitor" onclick="switchTab('monitor')">监控</div>
+        <div class="tab" data-tab="workflow" onclick="switchTab('workflow')">工作流</div>
+        <div class="tab" data-tab="settings" onclick="switchTab('settings')">设置</div>
+        <div class="tab" data-tab="cloud" onclick="switchTab('cloud')">云控</div>
+    </div>
+
+    <!-- 监控面板 -->
+    <div class="main" id="tab-monitor">
+        <div class="left-panel">
+            <div class="login-banner" id="loginBanner">
+                <div class="login-banner-title">需要登录B站</div>
+                <div class="login-banner-desc">请在弹出的浏览器窗口中扫码登录，登录后自动继续</div>
+            </div>
+
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="stat-value rausch" id="statDone">0</div>
+                    <div class="stat-label">已完成UP主</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value green" id="statVideos">0</div>
+                    <div class="stat-label">抓取视频数</div>
+                </div>
+            </div>
+
+            <div class="progress-section">
+                <div class="progress-header">
+                    <span class="progress-label">总进度</span>
+                    <span class="progress-count" id="progressText">0 / 0</span>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+                </div>
+                <div style="font-size:12px;color:var(--mute);margin-top:6px;" id="currentStep"></div>
+            </div>
+
+            <div class="section-title">UP主列表</div>
+            <div class="up-list" id="upList">
+                <div style="color:var(--mute);font-size:13px;padding:8px 0;">等待爬虫启动...</div>
+            </div>
+        </div>
+
+        <div class="right-panel">
+            <div class="log-section-title">
+                <span>实时日志</span>
+                <label class="log-auto-scroll">
+                    <input type="checkbox" id="autoScroll" checked> 自动滚动
+                </label>
+            </div>
+            <div class="log-container" id="logContainer">
+                <div class="log-line">
+                    <span class="log-time">--:--:--</span>
+                    <span class="log-msg">等待爬虫启动...</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 设置面板 -->
+    <div class="main" id="tab-settings" style="display:none;">
+        <div class="right-panel">
+            <div class="settings-panel">
+                <!-- 爬取控制 -->
+                <div class="settings-group">
+                    <div class="settings-group-title">爬取控制</div>
+
+                    <div class="settings-row">
+                        <div>
+                            <div class="settings-label">测试模式</div>
+                            <div class="settings-desc">只爬前2个UP主，用于快速验证</div>
+                        </div>
+                        <div class="toggle" id="toggleTestMode" onclick="toggleSetting('test_mode', this)"></div>
+                    </div>
+
+                    <div class="settings-row">
+                        <div>
+                            <div class="settings-label">每个UP主爬取数量</div>
+                            <div class="settings-desc">每位UP主最多保留多少条视频</div>
+                        </div>
+                        <input type="number" class="settings-input" id="inputMaxVideos" min="1" max="50" value="50">
+                    </div>
+
+                    <div class="settings-row">
+                        <div>
+                            <div class="settings-label">视频总数上限</div>
+                            <div class="settings-desc">达到此数量后停止抓取</div>
+                        </div>
+                        <input type="number" class="settings-input" id="inputTotalLimit" min="10" max="1900" value="1900">
+                    </div>
+                </div>
+
+                <!-- 请求间隔 -->
+                <div class="settings-group">
+                    <div class="settings-group-title">请求间隔（防风控）</div>
+
+                    <div class="settings-row">
+                        <div>
+                            <div class="settings-label">UP主间隔（秒）</div>
+                            <div class="settings-desc">每个UP主之间的等待时间</div>
+                        </div>
+                        <input type="number" class="settings-input" id="inputDelayUps" min="1" max="60" value="5">
+                    </div>
+
+                    <div class="settings-row">
+                        <div>
+                            <div class="settings-label">翻页间隔（秒）</div>
+                            <div class="settings-desc">翻页请求之间的等待时间</div>
+                        </div>
+                        <input type="number" class="settings-input" id="inputDelayPages" min="1" max="30" value="8">
+                    </div>
+
+                    <div class="settings-row">
+                        <div>
+                            <div class="settings-label">批量大小</div>
+                            <div class="settings-desc">0 = 不分批，&gt;0 = 每N个UP主一批</div>
+                        </div>
+                        <input type="number" class="settings-input" id="inputBatchSize" min="0" max="50" value="0">
+                    </div>
+
+                    <div class="settings-row">
+                        <div>
+                            <div class="settings-label">批次间隔（秒）</div>
+                            <div class="settings-desc">每批之间的休息时间</div>
+                        </div>
+                        <input type="number" class="settings-input" id="inputBatchDelay" min="10" max="600" value="60">
+                    </div>
+                </div>
+
+                <!-- 筛选条件 -->
+                <div class="settings-group">
+                    <div class="settings-group-title">视频筛选条件</div>
+
+                    <div class="settings-row">
+                        <div>
+                            <div class="settings-label">最短时长（秒）</div>
+                            <div class="settings-desc">短于此时间的视频将被过滤</div>
+                        </div>
+                        <input type="number" class="settings-input" id="inputDurationMin" min="0" max="3600" value="60">
+                    </div>
+
+                    <div class="settings-row">
+                        <div>
+                            <div class="settings-label">最长时长（秒）</div>
+                            <div class="settings-desc">长于此时间的视频将被过滤</div>
+                        </div>
+                        <input type="number" class="settings-input" id="inputDurationMax" min="60" max="7200" value="900">
+                    </div>
+
+                    <div class="settings-row">
+                        <div>
+                            <div class="settings-label">投稿时间限制（天）</div>
+                            <div class="settings-desc">0 = 不限制，仅保留最近N天的投稿</div>
+                        </div>
+                        <input type="number" class="settings-input" id="inputPubdateDays" min="0" max="3650" value="0">
+                    </div>
+                </div>
+
+                <!-- UP主选择 -->
+                <div class="settings-group">
+                    <div class="settings-group-title">UP主选择</div>
+                    <div class="settings-row" style="margin-bottom:12px;">
+                        <div>
+                            <div class="settings-label">UP优先级</div>
+                            <div class="settings-desc">科普类UP排后爬，确保老人爱看的先爬</div>
+                        </div>
+                        <select class="settings-input" id="inputUpPriority" style="width:auto;">
+                            <option value="normal">原序</option>
+                            <option value="science_last">科普排后</option>
+                        </select>
+                    </div>
+                    <div class="settings-desc" style="margin-bottom:8px;">不勾选则爬取全部UP主</div>
+                    <div class="up-select-actions">
+                        <a class="link-btn" onclick="selectAllUps(true)">全选</a>
+                        <a class="link-btn" onclick="selectAllUps(false)">全不选</a>
+                    </div>
+                    <div class="up-grid" id="upGrid">
+                        <div style="color:var(--mute);font-size:13px;">加载中...</div>
+                    </div>
+                </div>
+
+                <!-- 保存按钮 -->
+                <div style="display:flex;gap:12px;margin-top:20px;">
+                    <button class="btn btn-green" onclick="saveSettings()">保存设置</button>
+                    <button class="btn btn-outline" onclick="loadSettings()">重置</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 工作流面板 -->
+    <div class="main" id="tab-workflow" style="display:none;flex-direction:row;">
+        <!-- 左侧：工作流列表 -->
+        <div class="wf-flow-list">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                <div class="section-title" style="margin:0;">工作流</div>
+                <button class="btn btn-primary" style="padding:4px 12px;font-size:13px;" onclick="newFlowWorkflow()">+ 新建</button>
+            </div>
+            <div id="flowWorkflowList" style="display:flex;flex-direction:column;gap:6px;">
+                <div style="color:var(--mute);font-size:13px;padding:8px 0;">加载中...</div>
+            </div>
+        </div>
+
+        <!-- 中间：节点工具栏 + 画布 -->
+        <div class="wf-canvas-wrap">
+            <div class="wf-toolbar-bar">
+                <input type="text" id="flowName" class="wf-name-input" placeholder="工作流名称" value="未命名">
+                <div style="flex:1;"></div>
+                <button class="btn btn-green" onclick="saveFlowWorkflow()">保存</button>
+                <button class="btn btn-primary" id="flowRunBtn" onclick="runFlowWorkflow()">运行</button>
+                <button class="btn btn-outline" onclick="deleteFlowWorkflow()" style="color:#e74c3c;border-color:#e74c3c;">删除</button>
+            </div>
+            <div style="display:flex;flex:1;overflow:hidden;">
+                <!-- 节点工具栏 -->
+                <div class="wf-toolbar">
+                    <div class="wf-toolbar-title">拖拽节点</div>
+                    <div class="wf-node-template wf-tpl-start" draggable="true" ondragstart="dragNode(event,'start')">▶ 开始</div>
+                    <div class="wf-node-template wf-tpl-up" draggable="true" ondragstart="dragNode(event,'up')">UP主</div>
+                    <div class="wf-node-template wf-tpl-delay" draggable="true" ondragstart="dragNode(event,'delay')">⏱ 延迟</div>
+                    <div class="wf-node-template wf-tpl-filter" draggable="true" ondragstart="dragNode(event,'filter')">▼ 筛选</div>
+                    <div class="wf-node-template wf-tpl-push" draggable="true" ondragstart="dragNode(event,'push')">↗ 推送</div>
+                    <div class="wf-node-template wf-tpl-end" draggable="true" ondragstart="dragNode(event,'end')">■ 结束</div>
+                    <div style="margin-top:16px;font-size:11px;color:var(--mute);line-height:1.6;">
+                        拖拽节点到画布<br>
+                        拖拽连接点连线<br>
+                        点击节点配置参数<br>
+                        双击节点删除
+                    </div>
+                </div>
+                <!-- Drawflow 画布 -->
+                <div id="drawflow"></div>
+            </div>
+        </div>
+
+        <!-- 右侧：节点配置面板 -->
+        <div class="wf-config-panel" id="wfConfigPanel">
+            <div class="wf-config-title" id="wfConfigTitle">节点配置</div>
+            <div id="wfConfigFields"></div>
+            <button class="btn btn-outline" style="width:100%;margin-top:12px;color:#e74c3c;border-color:#e74c3c;" onclick="deleteSelectedNode()">删除此节点</button>
+        </div>
+    </div>
+
+
+    <!-- 云控面板 -->
+    <div class="main" id="tab-cloud" style="display:none;">
+        <div class="right-panel">
+            <div class="settings-panel">
+                <!-- 功能开关 -->
+                <div class="settings-group">
+                    <div class="settings-group-title">功能开关</div>
+                    <div class="settings-desc" style="margin-bottom:10px;">未启用的功能在主站不显示入口；开启灰度后按概率抽中才显示，抽签在用户设备本地进行</div>
+                    <div id="cloudFeatureList"></div>
+                </div>
+                <!-- 公告 -->
+                <div class="settings-group">
+                    <div class="settings-group-title">公告推送</div>
+                    <div class="settings-row">
+                        <div>
+                            <div class="settings-label">启用公告</div>
+                            <div class="settings-desc">开启后主站首次进入弹出公告，之后可从顶部铃铛按钮查看</div>
+                        </div>
+                        <div class="toggle" id="cloudAnnounceToggle" onclick="this.classList.toggle('on');"></div>
+                    </div>
+                    <div class="settings-row" style="flex-direction:column;align-items:stretch;gap:6px;">
+                        <div class="settings-label">公告标题</div>
+                        <input type="text" class="settings-input" id="cloudAnnounceTitle" placeholder="公告标题" value="" style="width:100%;box-sizing:border-box;">
+                    </div>
+                    <div class="settings-row" style="flex-direction:column;align-items:stretch;gap:6px;">
+                        <div class="settings-label">公告内容</div>
+                        <textarea class="settings-input" id="cloudAnnounceContent" rows="6" placeholder="公告正文内容（支持换行）" style="height:140px;resize:vertical;width:100%;box-sizing:border-box;"></textarea>
+                    </div>
+                </div>
+                <!-- 调试密码 -->
+                <div class="settings-group">
+                    <div class="settings-group-title">调试模式密码</div>
+                    <div class="settings-desc" style="margin-bottom:10px;">主站点击顶部标题9次后输入此密码进入调试模式。以SHA-256哈希存储。留空则不修改。</div>
+                    <input type="password" class="settings-input" id="cloudDebugPwd" placeholder="输入新密码（留空保持不变）" autocomplete="new-password">
+                    <div class="settings-desc" style="margin-top:8px;">当前密码哈希：<code id="cloudDebugHash" style="word-break:break-all;">-</code></div>
+                </div>
+                <!-- 保存 -->
+                <div style="display:flex;gap:12px;margin-top:20px;">
+                    <button class="btn btn-green" onclick="saveCloudConfig()">保存并推送</button>
+                    <button class="btn btn-outline" onclick="loadCloudConfig()">重置</button>
+                </div>
+                <div class="settings-desc" style="margin-top:16px;">保存后会自动写入仓库 web/data/cloud_config.json 并推送，GitHub Pages 部署后主站生效（约1-2分钟）。</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        const API_STATUS = '/api/status';
+        const API_SETTINGS = '/api/settings';
+        const API_UPMASTERS = '/api/upmasters';
+        const API_START = '/api/start';
+
+        let lastLogKeyCache = "";
+        let isDark = false;
+        let allUpmasters = [];
+        let currentSettings = {};
+        let isRunning = false;
+
+        // === Tab 切换 ===
+        function switchTab(tab) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelector(`[data-tab="${tab}"]`).classList.add('active');
+            document.getElementById('tab-monitor').style.display = tab === 'monitor' ? 'flex' : 'none';
+            document.getElementById('tab-settings').style.display = tab === 'settings' ? 'flex' : 'none';
+            document.getElementById('tab-workflow').style.display = tab === 'workflow' ? 'flex' : 'none';
+            document.getElementById('tab-cloud').style.display = tab === 'cloud' ? 'flex' : 'none';
+            if (tab === 'settings') loadSettings();
+            if (tab === 'workflow') { if (!flowEditor) { initDrawflow(); setupCanvasDrop(); } loadFlowWorkflows(); }
+            if (tab === 'cloud') loadCloudConfig();
+        }
+
+        // === 主题 ===
+        function toggleTheme() {
+            isDark = !isDark;
+            document.body.classList.toggle('dark', isDark);
+            document.getElementById('themeBtn').innerHTML = isDark ? '&#9728;&#65039;' : '&#127769;';
+        }
+
+        // === Toast ===
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 2000);
+        }
+
+        // === 启动爬虫 ===
+        async function startCrawl() {
+            try {
+                const resp = await fetch(API_START, { method: 'POST' });
+                const data = await resp.json();
+                if (data.ok) {
+                    showToast('爬虫已启动');
+                    switchTab('monitor');
+                } else {
+                    showToast(data.msg || '启动失败');
+                }
+            } catch (e) {
+                showToast('无法连接服务器');
+            }
+        }
+
+        // === 断点续爬 ===
+        async function resumeCrawl() {
+            try {
+                const resp = await fetch('/api/resume', { method: 'POST' });
+                const data = await resp.json();
+                if (data.ok) {
+                    showToast('已从断点恢复爬取');
+                    switchTab('monitor');
+                } else {
+                    showToast(data.msg || '恢复失败');
+                }
+            } catch (e) {
+                showToast('无法连接服务器');
+            }
+        }
+
+        // === 停止爬虫 ===
+        async function stopCrawl() {
+            try {
+                const resp = await fetch('/api/stop', { method: 'POST' });
+                const data = await resp.json();
+                if (data.ok) {
+                    showToast('停止指令已发送');
+                } else {
+                    showToast(data.msg || '停止失败');
+                }
+            } catch (e) {
+                showToast('无法连接服务器');
+            }
+        }
+
+        // === 加载UP主列表 ===
+        async function loadUpmasters() {
+            try {
+                const resp = await fetch(API_UPMASTERS);
+                const data = await resp.json();
+                if (data.ups) {
+                    allUpmasters = data.ups;
+                    renderUpGrid();
+                }
+            } catch (e) {}
+        }
+
+        function renderUpGrid() {
+            const grid = document.getElementById('upGrid');
+            const selected = new Set(currentSettings.selected_ups || []);
+            grid.innerHTML = allUpmasters.map(up => `
+                <label class="up-checkbox ${selected.has(up.name) ? 'checked' : ''}" data-up-name="${up.name}">
+                    <input type="checkbox" value="${up.name}" ${selected.has(up.name) ? 'checked' : ''} onchange="toggleUpCheckbox(this)">
+                    <div>
+                        <div class="up-checkbox-name">${up.name}</div>
+                        <div class="up-checkbox-cat">${Array.isArray(up.categories) ? up.categories.join(" · ") : up.categories}</div>
+                    </div>
+                </label>
+            `).join('');
+        }
+
+        function toggleUpCheckbox(input) {
+            const label = input.closest('.up-checkbox');
+            label.classList.toggle('checked', input.checked);
+        }
+
+        function selectAllUps(select) {
+            document.querySelectorAll('#upGrid input[type=checkbox]').forEach(cb => {
+                cb.checked = select;
+                cb.closest('.up-checkbox').classList.toggle('checked', select);
+            });
+        }
+
+        // === 设置 ===
+        async function loadSettings() {
+            try {
+                const resp = await fetch(API_SETTINGS);
+                currentSettings = await resp.json();
+                renderSettings();
+            } catch (e) {
+                showToast('加载设置失败');
+            }
+        }
+
+        function renderSettings() {
+            // 测试模式
+            const testToggle = document.getElementById('toggleTestMode');
+            testToggle.classList.toggle('on', !!currentSettings.test_mode);
+
+            // 数值输入
+            document.getElementById('inputMaxVideos').value = currentSettings.max_videos_per_up ?? 50;
+            document.getElementById('inputTotalLimit').value = currentSettings.total_limit ?? 1900;
+            document.getElementById('inputUpPriority').value = currentSettings.up_priority || 'normal';
+            document.getElementById('inputDelayUps').value = currentSettings.delay_between_ups ?? 5;
+            document.getElementById('inputDelayPages').value = currentSettings.delay_between_pages ?? 8;
+            document.getElementById('inputBatchSize').value = currentSettings.batch_size ?? 0;
+            document.getElementById('inputBatchDelay').value = currentSettings.batch_delay ?? 60;
+            document.getElementById('inputDurationMin').value = currentSettings.duration_min ?? 60;
+            document.getElementById('inputDurationMax').value = currentSettings.duration_max ?? 3600;
+            document.getElementById('inputPubdateDays').value = currentSettings.pubdate_days ?? 0;
+
+            // UP主选择网格
+            renderUpGrid();
+        }
+
+        function toggleSetting(key, el) {
+            currentSettings[key] = !currentSettings[key];
+            el.classList.toggle('on', currentSettings[key]);
+        }
+
+        async function saveSettings() {
+            // 收集选中的UP主
+            const selectedUps = Array.from(document.querySelectorAll('#upGrid input[type=checkbox]:checked'))
+                .map(cb => cb.value);
+
+            const settings = {
+                test_mode: currentSettings.test_mode || false,
+                max_videos_per_up: parseInt(document.getElementById('inputMaxVideos').value) || 50,
+                total_limit: parseInt(document.getElementById('inputTotalLimit').value) || 1900,
+                up_priority: document.getElementById('inputUpPriority').value,
+                delay_between_ups: parseInt(document.getElementById('inputDelayUps').value) || 5,
+                delay_between_pages: parseInt(document.getElementById('inputDelayPages').value) || 8,
+                batch_size: parseInt(document.getElementById('inputBatchSize').value) || 0,
+                batch_delay: parseInt(document.getElementById('inputBatchDelay').value) || 60,
+                duration_min: parseInt(document.getElementById('inputDurationMin').value) || 60,
+                duration_max: parseInt(document.getElementById('inputDurationMax').value) || 3600,
+                pubdate_days: parseInt(document.getElementById('inputPubdateDays').value) || 0,
+                selected_ups: selectedUps,
+            };
+
+            try {
+                const resp = await fetch(API_SETTINGS, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(settings),
+                });
+                const data = await resp.json();
+                if (data.ok) {
+                    currentSettings = data.settings;
+                    showToast('设置已保存');
+                } else {
+                    showToast(data.msg || '保存失败');
+                }
+            } catch (e) {
+                showToast('无法连接服务器');
+            }
+        }
+
+        // === 轮询状态 ===
+        async function poll() {
+            try {
+                const resp = await fetch(API_STATUS + '?t=' + Date.now());
+                if (!resp.ok) return;
+                const data = await resp.json();
+                render(data);
+            } catch (e) {}
+        }
+
+        function render(data) {
+            isRunning = data.state === 'running';
+
+            // 状态徽章
+            const badge = document.getElementById('stateBadge');
+            const stateMap = {
+                idle: ['state-idle', '空闲'],
+                running: ['state-running', '运行中'],
+                done: ['state-done', '已完成'],
+                error: ['state-error', '出错'],
+            };
+            const [cls, label] = stateMap[data.state] || stateMap.idle;
+            badge.className = 'state-badge ' + cls;
+            badge.textContent = label;
+
+            // 启动按钮状态
+            const startBtn = document.getElementById('startBtn');
+            startBtn.disabled = isRunning;
+            startBtn.textContent = isRunning ? '运行中...' : '立即开爬';
+            document.getElementById('stopBtn').style.display = isRunning ? '' : 'none';
+            // error 状态显示"继续爬"按钮
+            const resumeBtn = document.getElementById('resumeBtn');
+            resumeBtn.style.display = (data.state === 'error' && !isRunning) ? '' : 'none';
+
+            // 副标题
+            const subtitle = document.getElementById('subtitle');
+            if (data.state === 'running') {
+                if (data.login_required) {
+                    subtitle.textContent = '等待扫码登录B站...';
+                } else if (data.current_up) {
+                    const stepMap = { searching: '搜索中', fetching: '获取详情中', filtering: '筛选中' };
+                    subtitle.textContent = `${data.current_up} - ${stepMap[data.current_step] || data.current_step}`;
+                } else {
+                    subtitle.textContent = '正在运行...';
+                }
+            } else if (data.state === 'done') {
+                const elapsed = data.end_time > 0 ? Math.round((data.end_time - data.start_time) / 1000) : 0;
+                subtitle.textContent = `完成 - 耗时 ${elapsed}s - ${data.total_videos} 条视频`;
+            } else if (data.state === 'error') {
+                subtitle.textContent = '爬虫出错 - 可点击"继续爬"从断点恢复';
+            } else {
+                subtitle.textContent = '就绪 - 点击"立即开爬"开始';
+            }
+
+            // 登录提示
+            document.getElementById('loginBanner').classList.toggle('show', data.login_required);
+
+            // 统计
+            document.getElementById('statDone').textContent = data.done_ups;
+            document.getElementById('statVideos').textContent = data.total_videos;
+
+            // 进度条
+            const pct = data.total_ups > 0 ? (data.done_ups / data.total_ups * 100) : 0;
+            document.getElementById('progressFill').style.width = pct + '%';
+            document.getElementById('progressText').textContent = `${data.done_ups} / ${data.total_ups}`;
+
+            const stepMap = { searching: '搜索中', fetching: '获取视频详情中', filtering: '筛选中' };
+            document.getElementById('currentStep').textContent =
+                data.current_up ? `当前: ${data.current_up} - ${stepMap[data.current_step] || ''}` : '';
+
+            // UP主列表
+            const upList = document.getElementById('upList');
+            if (data.ups && data.ups.length > 0) {
+                upList.innerHTML = data.ups.map(up => {
+                    const isCurrent = up.name === data.current_up && data.state === 'running';
+                    const statusMap = {
+                        pending: 'dot-pending', searching: 'dot-searching',
+                        fetching: 'dot-fetching', filtering: 'dot-filtering',
+                        done: 'dot-done', failed: 'dot-failed', skipped: 'dot-skipped',
+                    };
+                    const dotCls = statusMap[up.status] || 'dot-pending';
+                    const videoCls = up.status === 'failed' ? 'failed' : (up.videos === 0 ? 'zero' : '');
+                    const videoText = up.status === 'failed' ? '失败' :
+                                      up.status === 'pending' ? '—' :
+                                      up.status === 'skipped' ? '跳过' :
+                                      up.videos + '条';
+                    return `
+                        <div class="up-item ${isCurrent ? 'current' : ''}">
+                            <span class="up-status-dot ${dotCls}"></span>
+                            <div style="flex:1;min-width:0;">
+                                <div class="up-name">${up.name}</div>
+                                <div class="up-category">${Array.isArray(up.categories) ? up.categories.join(" · ") : up.categories}</div>
+                            </div>
+                            <span class="up-videos ${videoCls}">${videoText}</span>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // 日志
+            const logContainer = document.getElementById('logContainer');
+            if (data.logs && data.logs.length > 0) {
+                const lastLog = data.logs[data.logs.length - 1];
+                const lastLogKey = lastLog.time + '|' + lastLog.msg;
+                if (lastLogKey !== lastLogKeyCache) {
+                    logContainer.innerHTML = data.logs.map(l => `
+                        <div class="log-line">
+                            <span class="log-time">${l.time}</span>
+                            <span class="log-msg ${l.level}">${escapeHtml(l.msg)}</span>
+                        </div>
+                    `).join('');
+                    lastLogKeyCache = lastLogKey;
+                    if (document.getElementById('autoScroll').checked) {
+                        logContainer.scrollTop = logContainer.scrollHeight;
+                    }
+                }
+            }
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // === 流程图工作流 ===
+        let flowEditor = null;
+        let flowWorkflows = [];
+        let currentFlowWF = null;
+        let selectedNodeId = null;
+
+        // 初始化 Drawflow
+        function initDrawflow() {
+            if (flowEditor) return;
+            const container = document.getElementById('drawflow');
+            flowEditor = new Drawflow(container);
+            flowEditor.reroute = true;
+            flowEditor.reroute_fix_curvature = true;
+            flowEditor.force_first_input = false;
+
+            flowEditor.on('nodeSelected', function(id) {
+                selectedNodeId = id;
+                showNodeConfig(id);
+            });
+            flowEditor.on('nodeUnselected', function() {
+                selectedNodeId = null;
+                document.getElementById('wfConfigPanel').classList.remove('show');
+            });
+            flowEditor.on('nodeRemoved', function() {
+                selectedNodeId = null;
+                document.getElementById('wfConfigPanel').classList.remove('show');
+            });
+            flowEditor.on('connectionCreated', function(info) {
+                // 限制：每个输出只能连一条线
+                const outputs = flowEditor.drawflow.drawflow.Home.data[info.output_id].outputs[info.output_key];
+                if (outputs && outputs.connections.length > 1) {
+                    // 移除之前的连接
+                    flowEditor.removeSingleConnection(info.output_id, info.output_key, outputs.connections[0].node, outputs.connections[0].output);
+                }
+            });
+
+            flowEditor.start();
+        }
+
+        // 拖拽节点
+        function dragNode(e, type) {
+            document.getElementById('wfConfigPanel').classList.remove('show');
+            e.dataTransfer.setData('node-type', type);
+        }
+
+        // 画布拖放
+        function setupCanvasDrop() {
+            const canvas = document.getElementById('drawflow');
+            canvas.addEventListener('drop', function(e) {
+                e.preventDefault();
+                const type = e.dataTransfer.getData('node-type');
+                if (!type) return;
+                const rect = canvas.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                addFlowNode(type, x / canvas.offsetWidth * 100, y / canvas.offsetHeight * 100);
+            });
+            canvas.addEventListener('dragover', function(e) { e.preventDefault(); });
+            canvas.addEventListener('dblclick', function(e) {
+                // 双击空白取消选中
+                if (e.target.id === 'drawflow' || e.target.classList.contains('drawflow')) {
+                    selectedNodeId = null;
+                    document.getElementById('wfConfigPanel').classList.remove('show');
+                    flowEditor.node_selected = null;
+                    flowEditor.dispatch('nodeUnselected', true);
+                }
+            });
+        }
+
+        // 添加节点
+        function addFlowNode(type, x, y) {
+            const nodeConfigs = {
+                start: { name: '开始', class: 'wf-nd-start', inputs: 0, outputs: 1, data: {} },
+                up: { name: 'UP主', class: 'wf-nd-up', inputs: 1, outputs: 1,
+                      data: { uid: '', uname: '', categories: '', repeat: '1' } },
+                delay: { name: '延迟', class: 'wf-nd-delay', inputs: 1, outputs: 1,
+                         data: { seconds: '30' } },
+                filter: { name: '筛选', class: 'wf-nd-filter', inputs: 1, outputs: 1,
+                          data: { duration_min: '60', duration_max: '3600', pubdate_days: '0' } },
+                push: { name: '推送GitHub', class: 'wf-nd-push', inputs: 1, outputs: 1, data: {} },
+                end: { name: '结束', class: 'wf-nd-end', inputs: 1, outputs: 0, data: {} },
+            };
+            const cfg = nodeConfigs[type];
+            if (!cfg) return;
+
+            const html = `<div>${cfg.name}</div>`;
+            flowEditor.addNode(type, cfg.inputs, cfg.outputs, x, y, type, cfg.data, html);
+            // 设置节点样式class
+            const nodeId = flowEditor.nodeId;
+            const nodeEl = document.querySelector(`#node-${nodeId}`);
+            if (nodeEl) nodeEl.classList.add(cfg.class);
+
+            // 更新节点显示内容
+            updateNodeDisplay(nodeId, type, cfg.data);
+        }
+
+        // 更新节点显示
+        function updateNodeDisplay(id, type, data) {
+            const displays = {
+                start: () => '▶ 开始',
+                end: () => '■ 结束',
+                push: () => '↗ 推送GitHub',
+                up: () => `UP主<br><span style="font-size:11px;font-weight:400;opacity:0.8;">${data.uname || '未设置'} (${data.uid || '?'})</span>`,
+                delay: () => `⏱ 延迟<br><span style="font-size:11px;font-weight:400;opacity:0.8;">${data.seconds || '30'}秒</span>`,
+                filter: () => `▼ 筛选<br><span style="font-size:11px;font-weight:400;opacity:0.8;">${data.duration_min || 60}-${data.duration_max || 3600}秒</span>`,
+            };
+            const fn = displays[type];
+            if (fn) {
+                const nodeEl = document.querySelector(`#node-${id} .drawflow_content_node`);
+                if (nodeEl) nodeEl.innerHTML = fn();
+            }
+        }
+
+        // 显示节点配置
+        function showNodeConfig(id) {
+            const node = flowEditor.getNodeFromId(id);
+            if (!node) return;
+            const type = node.name;
+            const data = node.data;
+            const panel = document.getElementById('wfConfigPanel');
+            const title = document.getElementById('wfConfigTitle');
+            const fields = document.getElementById('wfConfigFields');
+
+            const titles = { start:'开始节点', up:'UP主节点', delay:'延迟节点', filter:'筛选节点', push:'推送节点', end:'结束节点' };
+            title.textContent = titles[type] || type;
+
+            let html = '';
+            if (type === 'up') {
+                let upOptions = '<option value="">— 从列表选择 —</option>';
+                if (typeof allUpmasters !== 'undefined' && allUpmasters.length > 0) {
+                    upOptions += allUpmasters.map(up => {
+                        const uid = String(up.uid || '');
+                        const name = up.name || '';
+                        const cats = Array.isArray(up.categories) ? up.categories.join(',') : (up.categories || '');
+                        const sel = (String(data.uid||'') === uid) ? 'selected' : '';
+                        return `<option value="${uid}" data-name="${name}" data-cats="${cats}" ${sel}>${name} (${uid})</option>`;
+                    }).join('');
+                }
+                html += `<div class="wf-config-field"><div class="wf-config-label">从已有UP主选择</div><select class="wf-config-input" onchange="pickUpFromList(${id},this)">${upOptions}</select></div>`;
+                html += `<div class="wf-config-field"><div class="wf-config-label">或手动输入名称</div><input class="wf-config-input" value="${data.uname||''}" oninput="updateNodeData(${id},'uname',this.value)"></div>`;
+                html += `<div class="wf-config-field"><div class="wf-config-label">UID</div><input class="wf-config-input" type="number" value="${data.uid||''}" oninput="updateNodeData(${id},'uid',this.value)"></div>`;
+                html += `<div class="wf-config-field"><div class="wf-config-label">分类 (逗号分隔)</div><input class="wf-config-input" value="${data.categories||''}" oninput="updateNodeData(${id},'categories',this.value)" placeholder="科普探索,教育学习"></div>`;
+                html += `<div class="wf-config-field"><div class="wf-config-label">重复次数</div><input class="wf-config-input" type="number" min="1" max="5" value="${data.repeat||'1'}" oninput="updateNodeData(${id},'repeat',this.value)"></div>`;
+            } else if (type === 'delay') {
+                html += `<div class="wf-config-field"><div class="wf-config-label">等待秒数</div><input class="wf-config-input" type="number" value="${data.seconds||'30'}" oninput="updateNodeData(${id},'seconds',this.value)"></div>`;
+            } else if (type === 'filter') {
+                html += `<div class="wf-config-field"><div class="wf-config-label">最短时长(秒)</div><input class="wf-config-input" type="number" value="${data.duration_min||'60'}" oninput="updateNodeData(${id},'duration_min',this.value)"></div>`;
+                html += `<div class="wf-config-field"><div class="wf-config-label">最长时长(秒)</div><input class="wf-config-input" type="number" value="${data.duration_max||'3600'}" oninput="updateNodeData(${id},'duration_max',this.value)"></div>`;
+                html += `<div class="wf-config-field"><div class="wf-config-label">投稿时间限制(天,0=不限)</div><input class="wf-config-input" type="number" value="${data.pubdate_days||'0'}" oninput="updateNodeData(${id},'pubdate_days',this.value)"></div>`;
+            } else {
+                html = `<div style="font-size:13px;color:var(--mute);padding:12px 0;">此节点无可配置参数</div>`;
+            }
+            fields.innerHTML = html;
+            panel.classList.add('show');
+        }
+
+        function updateNodeData(id, key, value) {
+            flowEditor.updateNodeDataFromId(id, {[key]: value});
+            const node = flowEditor.getNodeFromId(id);
+            if (node) updateNodeDisplay(id, node.name, node.data);
+        }
+
+        function pickUpFromList(id, select) {
+            const opt = select.selectedOptions[0];
+            if (!opt || !opt.value) return;
+            const uid = opt.value;
+            const name = opt.dataset.name || '';
+            const cats = opt.dataset.cats || '';
+            flowEditor.updateNodeDataFromId(id, {uid: uid, uname: name, categories: cats});
+            const node = flowEditor.getNodeFromId(id);
+            if (node) updateNodeDisplay(id, node.name, node.data);
+            // 刷新配置面板
+            showNodeConfig(id);
+        }
+
+        function deleteSelectedNode() {
+            if (selectedNodeId) {
+                flowEditor.removeNodeId(`node-${selectedNodeId}`);
+            }
+        }
+
+        // 工作流列表
+        async function loadFlowWorkflows() {
+            try {
+                const resp = await fetch('/api/workflows');
+                const data = await resp.json();
+                flowWorkflows = data.workflows || [];
+                renderFlowList();
+            } catch(e) {}
+        }
+
+        function renderFlowList() {
+            const list = document.getElementById('flowWorkflowList');
+            if (flowWorkflows.length === 0) {
+                list.innerHTML = '<div style="color:var(--mute);font-size:13px;padding:8px 0;">暂无工作流</div>';
+                return;
+            }
+            list.innerHTML = flowWorkflows.map(wf => `
+                <div class="up-item" style="cursor:pointer;${currentFlowWF && currentFlowWF.id === wf.id ? 'background:var(--cloud);' : ''}" onclick="selectFlowWorkflow('${wf.id}')">
+                    <span class="up-status-dot dot-done"></span>
+                    <div style="flex:1;min-width:0;">
+                        <div class="up-name">${escapeHtml(wf.name||'未命名')}</div>
+                        <div class="up-category">${(wf.nodes||[]).filter(n=>n.type==='up').length} 个UP主节点</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function selectFlowWorkflow(id) {
+            currentFlowWF = flowWorkflows.find(w => w.id === id);
+            if (!currentFlowWF) return;
+            document.getElementById('flowName').value = currentFlowWF.name || '';
+            // 清空画布并加载节点
+            flowEditor.clear();
+            if (currentFlowWF.drawflow) {
+                flowEditor.import(currentFlowWF.drawflow);
+                // 恢复节点样式
+                const nodes = flowEditor.drawflow.drawflow.Home.data;
+                const classMap = {start:'wf-nd-start',up:'wf-nd-up',delay:'wf-nd-delay',filter:'wf-nd-filter',push:'wf-nd-push',end:'wf-nd-end'};
+                for (const id in nodes) {
+                    const node = nodes[id];
+                    const el = document.querySelector(`#node-${id}`);
+                    if (el) el.classList.add(classMap[node.name] || '');
+                    updateNodeDisplay(parseInt(id), node.name, node.data);
+                }
+            }
+            renderFlowList();
+        }
+
+        function newFlowWorkflow() {
+            currentFlowWF = { id: '', name: '新工作流', nodes: [] };
+            document.getElementById('flowName').value = '新工作流';
+            if (!flowEditor) initDrawflow();
+            flowEditor.clear();
+            // 添加默认的 开始 → 结束
+            addFlowNode('start', 10, 40);
+            addFlowNode('end', 70, 40);
+            renderFlowList();
+        }
+
+        // 导出流程图为可执行格式
+        function exportFlowData() {
+            const drawflowData = flowEditor.export();
+            const nodes = drawflowData.drawflow.Home.data;
+            // 按连接关系排序节点
+            const ordered = [];
+            const visited = new Set();
+            function trace(id) {
+                if (visited.has(id)) return;
+                visited.add(id);
+                const node = nodes[id];
+                if (!node) return;
+                ordered.push({
+                    id: parseInt(id),
+                    type: node.name,
+                    data: node.data || {},
+                    outputs: node.outputs || {}
+                });
+                // 跟踪输出连接
+                for (const key in node.outputs) {
+                    for (const conn of (node.outputs[key].connections || [])) {
+                        trace(conn.node);
+                    }
+                }
+            }
+            // 找到start节点开始
+            for (const id in nodes) {
+                if (nodes[id].name === 'start') {
+                    trace(id);
+                    break;
+                }
+            }
+            // 加入未访问的节点
+            for (const id in nodes) {
+                if (!visited.has(id)) trace(id);
+            }
+            return { nodes: ordered, drawflow: drawflowData };
+        }
+
+        async function saveFlowWorkflow() {
+            if (!currentFlowWF) { showToast('请先新建或选择工作流'); return; }
+            currentFlowWF.name = document.getElementById('flowName').value || '未命名';
+            const flowData = exportFlowData();
+            currentFlowWF.nodes = flowData.nodes;
+            currentFlowWF.drawflow = flowData.drawflow;
+            currentFlowWF.config = { total_limit: 800, stop_after_done: true };
+
+            try {
+                const resp = await fetch('/api/workflows/save', {
+                    method: 'POST',
+                    headers: {'Content-Type':'application/json'},
+                    body: JSON.stringify(currentFlowWF)
+                });
+                const data = await resp.json();
+                if (data.ok) {
+                    currentFlowWF = data.workflow;
+                    showToast('工作流已保存');
+                    loadFlowWorkflows();
+                } else { showToast(data.msg||'保存失败'); }
+            } catch(e) { showToast('无法连接服务器'); }
+        }
+
+        async function runFlowWorkflow() {
+            if (!currentFlowWF || !currentFlowWF.id) {
+                await saveFlowWorkflow();
+                if (!currentFlowWF || !currentFlowWF.id) return;
+            }
+            try {
+                const resp = await fetch('/api/workflows/run', {
+                    method: 'POST',
+                    headers: {'Content-Type':'application/json'},
+                    body: JSON.stringify({id: currentFlowWF.id})
+                });
+                const data = await resp.json();
+                if (data.ok) {
+                    showToast('工作流已启动');
+                    switchTab('monitor');
+                } else { showToast(data.msg||'启动失败'); }
+            } catch(e) { showToast('无法连接服务器'); }
+        }
+
+        async function deleteFlowWorkflow() {
+            if (!currentFlowWF || !currentFlowWF.id) { showToast('请先选择工作流'); return; }
+            if (!confirm(`确认删除 "${currentFlowWF.name}"？`)) return;
+            try {
+                const resp = await fetch('/api/workflows/delete', {
+                    method: 'POST', headers: {'Content-Type':'application/json'},
+                    body: JSON.stringify({id: currentFlowWF.id})
+                });
+                const data = await resp.json();
+                if (data.ok) {
+                    showToast('已删除');
+                    currentFlowWF = null;
+                    if (flowEditor) flowEditor.clear();
+                    loadFlowWorkflows();
+                }
+            } catch(e) {}
+        }
+
+        // === 初始化 ===
+        async function init() {
+            // 先启动轮询，确保控制台能实时显示状态
+            poll();
+            setInterval(poll, 1000);
+            // 再异步加载UP主列表和设置（不阻塞轮询）
+            loadUpmasters().catch(function(){});
+            loadFlowWorkflows().catch(function(){});
+            loadSettings().catch(function(){});
+        }
+
+
+        // === 云控 ===
+        let cloudData = { features: {}, announcement: { enabled: false, title: '', content: '' }, debug: { password_hash: '' } };
+        const CLOUD_FEATURES = [
+            { key: 'shorts', label: '短视频', desc: '底部导航短视频刷流' },
+            { key: 'liquid', label: '液态玻璃', desc: '液态玻璃主题外观' },
+            { key: 'daily_digest', label: '每日摘要', desc: '每日摘要/祝语/今日推荐' },
+            { key: 'mine', label: '我的', desc: '我的板块（观看数据/设置）' },
+        ];
+
+        async function loadCloudConfig() {
+            try {
+                const resp = await fetch('/api/cloud');
+                cloudData = await resp.json();
+                renderCloudConfig();
+            } catch (e) { showToast('加载云控失败'); }
+        }
+
+        function renderCloudConfig() {
+            cloudData.features = cloudData.features || {};
+            const list = document.getElementById('cloudFeatureList');
+            list.innerHTML = CLOUD_FEATURES.map(f => {
+                if (!cloudData.features[f.key]) cloudData.features[f.key] = { enabled: true, gray: false, gray_probability: 0 };
+                const feat = cloudData.features[f.key];
+                const pct = Math.round((feat.gray_probability || 0) * 100);
+                return `
+                <div class="settings-row">
+                    <div>
+                        <div class="settings-label">${f.label}</div>
+                        <div class="settings-desc">${f.desc}</div>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:8px;">
+                        <span style="font-size:12px;color:var(--mute);">灰度</span>
+                        <div class="toggle ${feat.gray ? 'on' : ''}" onclick="toggleCloudGray('${f.key}',this)"></div>
+                        <input type="range" min="0" max="100" value="${pct}" style="width:80px;" oninput="cloudGraySlider('${f.key}',this.value)">
+                        <span id="cloudGrayPct_${f.key}" style="font-size:12px;color:var(--mute);width:36px;">${pct}%</span>
+                        <div class="toggle ${feat.enabled ? 'on' : ''}" onclick="toggleCloudFeature('${f.key}',this)"></div>
+                    </div>
+                </div>`;
+            }).join('');
+            document.getElementById('cloudAnnounceToggle').classList.toggle('on', !!cloudData.announcement.enabled);
+            document.getElementById('cloudAnnounceTitle').value = cloudData.announcement.title || '';
+            document.getElementById('cloudAnnounceContent').value = cloudData.announcement.content || '';
+            const hash = cloudData.debug.password_hash;
+            document.getElementById('cloudDebugHash').textContent = hash ? hash.slice(0, 24) + '...' : '未设置';
+        }
+
+        function toggleCloudFeature(key, el) {
+            cloudData.features[key].enabled = !cloudData.features[key].enabled;
+            el.classList.toggle('on', cloudData.features[key].enabled);
+        }
+        function toggleCloudGray(key, el) {
+            cloudData.features[key].gray = !cloudData.features[key].gray;
+            el.classList.toggle('on', cloudData.features[key].gray);
+        }
+        function cloudGraySlider(key, val) {
+            cloudData.features[key].gray_probability = parseInt(val) / 100;
+            document.getElementById('cloudGrayPct_' + key).textContent = val + '%';
+        }
+
+        async function sha256(str) {
+            const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+            return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+
+        async function saveCloudConfig() {
+            cloudData.announcement.enabled = document.getElementById('cloudAnnounceToggle').classList.contains('on');
+            cloudData.announcement.title = document.getElementById('cloudAnnounceTitle').value.trim();
+            cloudData.announcement.content = document.getElementById('cloudAnnounceContent').value.trim();
+            const pwd = document.getElementById('cloudDebugPwd').value;
+            if (pwd) cloudData.debug.password_hash = await sha256(pwd);
+            try {
+                const resp = await fetch('/api/cloud/save', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(cloudData),
+                });
+                const data = await resp.json();
+                if (data.ok) {
+                    cloudData = data.cloud;
+                    document.getElementById('cloudDebugPwd').value = '';
+                    renderCloudConfig();
+                    showToast(data.msg || '已保存并推送');
+                } else showToast(data.msg || '保存失败');
+            } catch (e) { showToast('无法连接服务器'); }
+        }
+
+        init();
+    </script>
+
+</body>
+</html>
